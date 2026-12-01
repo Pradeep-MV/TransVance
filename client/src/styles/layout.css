@@ -1,0 +1,72 @@
+.tv-shell {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--tv-bg);
+}
+
+.tv-main-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tv-content {
+  flex: 1;
+  padding: 24px;
+  max-width: 1600px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+@media (max-width: 768px) {
+  .tv-content {
+    padding: 16px;
+  }
+}
+
+.tv-auth-wrapper {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  background: var(--tv-bg);
+}
+
+.tv-auth-brand {
+  background: linear-gradient(145deg, #091b33 0%, #0f294a 52%, #1d4ed8 100%);
+  color: #ffffff;
+  padding: 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+
+.tv-auth-brand::after {
+  content: '';
+  position: absolute;
+  width: 380px;
+  height: 380px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(20, 184, 166, 0.25) 0%, transparent 70%);
+  bottom: -100px;
+  right: -80px;
+  pointer-events: none;
+}
+
+.tv-auth-form-pane {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px;
+}
+
+@media (max-width: 960px) {
+  .tv-auth-wrapper {
+    grid-template-columns: 1fr;
+  }
+  .tv-auth-brand {
+    display: none;
+  }
+}
