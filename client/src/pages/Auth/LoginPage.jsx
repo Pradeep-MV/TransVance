@@ -5,8 +5,6 @@ import {
   Button,
   Card,
   CardContent,
-  Chip,
-  Divider,
   IconButton,
   InputAdornment,
   Stack,
@@ -30,12 +28,6 @@ const loginSchema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
-const DEMO_ACCOUNTS = [
-  { label: 'Admin', email: 'admin@transvance.in', password: 'Password@123' },
-  { label: 'Operations', email: 'ops@transvance.in', password: 'Password@123' },
-  { label: 'Accounts', email: 'accounts@transvance.in', password: 'Password@123' },
-];
-
 export const LoginPage = () => {
   const { isAuthenticated, login } = useAuth();
   const { showToast } = useToast();
@@ -47,7 +39,6 @@ export const LoginPage = () => {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(loginSchema),
@@ -71,24 +62,37 @@ export const LoginPage = () => {
     }
   };
 
-  const fillDemoAccount = (acct) => {
-    setValue('email', acct.email, { shouldValidate: true });
-    setValue('password', acct.password, { shouldValidate: true });
-    setServerError('');
-  };
-
   return (
     <AuthLayout>
-      <Card sx={{ width: '100%', maxWidth: 440, p: 1.5, boxShadow: '0 14px 40px rgba(15,41,74,0.1)' }}>
+      <Card
+        sx={{
+          width: '100%',
+          maxWidth: 450,
+          p: 2,
+          borderRadius: 4,
+          boxShadow: '0 22px 50px rgba(6, 17, 36, 0.12)',
+          borderTop: '4px solid #0A192F',
+        }}
+      >
         <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 2.5 }}>
-            <img src="/logo/transvance-logo.svg" alt="TransVance" style={{ width: 34, height: 34 }} />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.4, mb: 3 }}>
+            <Box
+              sx={{
+                p: 1,
+                borderRadius: 2.5,
+                bgcolor: '#EFF6FF',
+                border: '1px solid #DBEAFE',
+                display: 'flex',
+              }}
+            >
+              <img src="/logo/transvance-logo.svg" alt="TransVance" style={{ width: 32, height: 32 }} />
+            </Box>
             <Box>
-              <Typography variant="h6" fontWeight={800}>
-                Sign in to TransVance
+              <Typography variant="h5" fontWeight={800}>
+                Staff Sign In
               </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Authorized Internal Staff Access Only
+              <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                TransVance Operations & Accounts Portal
               </Typography>
             </Box>
           </Box>
@@ -149,32 +153,12 @@ export const LoginPage = () => {
             </Stack>
           </form>
 
-          <Divider sx={{ my: 3 }}>
-            <Typography variant="caption" color="text.secondary" fontWeight={600}>
-              QUICK DEMO STAFF LOGIN
-            </Typography>
-          </Divider>
-
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="center">
-            {DEMO_ACCOUNTS.map((acct) => (
-              <Chip
-                key={acct.role || acct.label}
-                label={`Fill ${acct.label}`}
-                onClick={() => fillDemoAccount(acct)}
-                variant="outlined"
-                color="primary"
-                clickable
-                size="small"
-                sx={{ fontWeight: 600 }}
-              />
-            ))}
-          </Stack>
           <Typography
             variant="caption"
             color="text.secondary"
-            sx={{ display: 'block', textAlign: 'center', mt: 1.5 }}
+            sx={{ display: 'block', textAlign: 'center', mt: 2.5 }}
           >
-            Demo credentials use MongoDB-seeded accounts (`Password@123`).
+            Contact your System Administrator if you need account access or a password reset.
           </Typography>
         </CardContent>
       </Card>

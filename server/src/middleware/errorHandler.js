@@ -43,6 +43,14 @@ export const errorHandler = (err, _req, res, _next) => {
     message = 'Session expired. Please log in again.';
   }
 
+  // Multer upload errors
+  if (err.name === 'MulterError') {
+    statusCode = 400;
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      message = 'Uploaded file exceeds the 5 MB size limit.';
+    }
+  }
+
   if (process.env.NODE_ENV !== 'production' && statusCode >= 500) {
     console.error('Unhandled server error:', err);
   }

@@ -10,4 +10,6 @@ export const updateSettingsSchema = z.object({
   supportPhone: z.string().trim().max(20).optional().default(''),
   expiryAlertDays: z.coerce.number().int().min(5).max(180).default(30),
   requireFareApprovalForPayment: z.boolean().default(true),
+  accountsAssignmentMode: z.enum(['default_user', 'least_loaded', 'manual']).default('default_user'),
+  defaultAccountsUser: z.string().trim().optional().nullable().default(null),
 });

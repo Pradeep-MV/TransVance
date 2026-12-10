@@ -17,7 +17,7 @@ const companySettingSchema = new mongoose.Schema(
       type: String,
       trim: true,
       uppercase: true,
-      default: '27AABCT1234K1Z5',
+      default: '29AABCT1234K1Z5',
     },
     panNumber: {
       type: String,
@@ -28,7 +28,7 @@ const companySettingSchema = new mongoose.Schema(
     address: {
       type: String,
       trim: true,
-      default: 'Plot 42, Sector 18, Logistics Hub, Navi Mumbai, Maharashtra 400705',
+      default: 'Peenya Industrial Area Phase 2, Bengaluru, Karnataka 560058',
     },
     supportEmail: {
       type: String,
@@ -57,6 +57,16 @@ const companySettingSchema = new mongoose.Schema(
     requireFareApprovalForPayment: {
       type: Boolean,
       default: true,
+    },
+    accountsAssignmentMode: {
+      type: String,
+      enum: ['default_user', 'least_loaded', 'manual'],
+      default: 'default_user',
+    },
+    defaultAccountsUser: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
     },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,

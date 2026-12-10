@@ -3,6 +3,7 @@ import { Box } from '@mui/material';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { ErrorBoundary } from '../components/common/ErrorBoundary';
 
 export const MainLayout = () => {
   const [collapsed, setCollapsed] = useState(false);
@@ -19,7 +20,9 @@ export const MainLayout = () => {
       <Box className="tv-main-area">
         <Topbar onOpenMobileSidebar={() => setMobileOpen(true)} />
         <Box component="main" className="tv-content">
-          <Outlet />
+          <ErrorBoundary>
+            <Outlet />
+          </ErrorBoundary>
         </Box>
       </Box>
     </Box>

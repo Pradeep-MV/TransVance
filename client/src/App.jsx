@@ -8,7 +8,15 @@ import { LoginPage } from './pages/Auth/LoginPage';
 import { DashboardPage } from './pages/Dashboard/DashboardPage';
 import { UsersPage } from './pages/Users/UsersPage';
 import { SettingsPage } from './pages/Settings/SettingsPage';
-import { PhaseModulePage } from './pages/Modules/PhaseModulePage';
+import { TransportPersonsPage } from './pages/TransportPersons/TransportPersonsPage';
+import { VehiclesPage } from './pages/Vehicles/VehiclesPage';
+import { TripsPage } from './pages/Trips/TripsPage';
+import { AdvancesPage } from './pages/Advances/AdvancesPage';
+import { PaymentsPage } from './pages/Payments/PaymentsPage';
+import { SettlementsPage } from './pages/Settlements/SettlementsPage';
+import { LedgerPage } from './pages/Ledger/LedgerPage';
+import { ReportsPage } from './pages/Reports/ReportsPage';
+import { InvoicesPage } from './pages/Invoices/InvoicesPage';
 
 export function App() {
   return (
@@ -24,138 +32,19 @@ export function App() {
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
                   <Route path="/dashboard" element={<DashboardPage />} />
 
-                  <Route
-                    path="/transport-persons"
-                    element={
-                      <PhaseModulePage
-                        title="Transport Persons Master"
-                        phase={2}
-                        metricKey="totalTransportPersons"
-                        description="Manage transport partners, bank/UPI details, PAN/GST, and partner-wise ledgers."
-                        rules={[
-                          'Auto-generated Person ID (TP-XXXX) with duplicate mobile protection',
-                          'Linked vehicles, trip history, advance balance, and payment history',
-                          'Activate or deactivate partners (inactive partners blocked from new trips)',
-                        ]}
-                      />
-                    }
-                  />
-
-                  <Route
-                    path="/vehicles"
-                    element={
-                      <PhaseModulePage
-                        title="Vehicle Master"
-                        phase={2}
-                        metricKey="totalVehicles"
-                        description="Manage multiple vehicles per transport person with compliance expiry tracking."
-                        rules={[
-                          'Each vehicle strictly linked to an existing Transport Person',
-                          'Search by vehicle registration number & filter by transport person',
-                          'Automated alerts for expiring Insurance, Fitness, Permit, and PUC certificates',
-                        ]}
-                      />
-                    }
-                  />
-
-                  <Route
-                    path="/trips"
-                    element={
-                      <PhaseModulePage
-                        title="Trip Management & Fare Negotiation"
-                        phase={3}
-                        metricKey="totalTrips"
-                        description="Create and track goods trips with manual fare negotiation and Admin fare approval."
-                        rules={[
-                          'Final Approved Fare = Negotiated Fare + Additional Charges - Deductions',
-                          'Negotiated fare must be entered manually; Google Maps (Phase 4) never sets fares',
-                          'Strict status lifecycle (Draft -> Assigned -> In Transit -> Delivered -> Completed / Cancelled)',
-                        ]}
-                      />
-                    }
-                  />
+                  <Route path="/transport-persons" element={<TransportPersonsPage />} />
+                  <Route path="/vehicles" element={<VehiclesPage />} />
+                  <Route path="/trips" element={<TripsPage />} />
+                  <Route path="/invoices" element={<InvoicesPage />} />
 
                   <Route element={<ProtectedRoute allowedRoles={['Admin', 'Accounts']} />}>
-                    <Route
-                      path="/advances"
-                      element={
-                        <PhaseModulePage
-                          title="Advance Payment Management"
-                          phase={5}
-                          metricKey="totalAdvances"
-                          description="Record trip-linked advances and unallocated general advances with manual partial allocations."
-                          rules={[
-                            'Supports multiple advances per trip and unallocated general advances',
-                            'Manual advance allocation only — prevents allocating beyond available balance',
-                            'Audit-safe tracking using MongoDB Decimal128 & transactions',
-                          ]}
-                        />
-                      }
-                    />
-                    <Route
-                      path="/payments"
-                      element={
-                        <PhaseModulePage
-                          title="Final Payment Management"
-                          phase={6}
-                          metricKey="totalFinalPayments"
-                          description="Record multiple final payments per trip with receipt printing and audit-safe reversals."
-                          rules={[
-                            'Supports multiple final payments against a single trip',
-                            'No permanent deletion — reversals create audited reversal entries',
-                            'Duplicate submission prevention and server-side balance verification',
-                          ]}
-                        />
-                      }
-                    />
-                    <Route
-                      path="/settlements"
-                      element={
-                        <PhaseModulePage
-                          title="Fare Settlement"
-                          phase={6}
-                          metricKey="pendingOutstanding"
-                          description="Trip-wise & person-wise settlement calculation: Approved Fare - Allocated Advances - Final Payments."
-                          rules={[
-                            'Unallocated general advances remain separate from trip outstanding balances',
-                            'Automatic settlement status classification (Pending, Partially Paid, Fully Paid, Overpaid)',
-                            'Person-wise and trip-wise settlement reconciliation',
-                          ]}
-                        />
-                      }
-                    />
-                    <Route
-                      path="/ledger"
-                      element={
-                        <PhaseModulePage
-                          title="Transport Person Ledger"
-                          phase={7}
-                          description="Chronological financial ledger with running Debit/Credit balance and Excel/PDF export."
-                          rules={[
-                            'Chronological entries for Trip Fare, Trip Advance, General Advance, Allocation, Payment, Reversal',
-                            'Clear separation of earned fare, paid cash, unallocated advances, and net balance',
-                            'Date range filtering with Excel and PDF exports',
-                          ]}
-                        />
-                      }
-                    />
+                    <Route path="/advances" element={<AdvancesPage />} />
+                    <Route path="/payments" element={<PaymentsPage />} />
+                    <Route path="/settlements" element={<SettlementsPage />} />
+                    <Route path="/ledger" element={<LedgerPage />} />
                   </Route>
 
-                  <Route
-                    path="/reports"
-                    element={
-                      <PhaseModulePage
-                        title="Operational & Financial Reports"
-                        phase={7}
-                        description="16 comprehensive MongoDB-backed operational, trip, advance, settlement, and expense reports."
-                        rules={[
-                          'Trip Register, Distance Report, Trip-wise Fare & Monthly Expense Reports',
-                          'Advance, General Advance, Unallocated Balance & Pending Outstanding Reports',
-                          'Export any filtered report to Excel, PDF, or print-ready layout',
-                        ]}
-                      />
-                    }
-                  />
+                  <Route path="/reports" element={<ReportsPage />} />
 
                   <Route element={<ProtectedRoute allowedRoles={['Admin']} />}>
                     <Route path="/users" element={<UsersPage />} />

@@ -4,9 +4,11 @@ import timezone from 'dayjs/plugin/timezone.js';
 import TransportPerson from '../models/TransportPerson.js';
 import Vehicle from '../models/Vehicle.js';
 import Trip from '../models/Trip.js';
+import TripInvoice from '../models/TripInvoice.js';
 import Advance from '../models/Advance.js';
 import AdvanceAllocation from '../models/AdvanceAllocation.js';
 import Payment from '../models/Payment.js';
+import { buildTripScopeFilter, getVisibleTripIds } from './tripAccessService.js';
 import { diffPaise, sumPaise, toMoneyNumber } from '../utils/money.js';
 
 dayjs.extend(utc);
@@ -30,11 +32,14 @@ const buildDateMatch = (field, startDate, endDate) => {
  * Computes per-trip settlement figures from real MongoDB collections
  * without ever mixing unallocated general advances into trip outstanding.
  */
-export const computeTripSettlementMap = async (tripFilter = {}) => {
+export const computeTripSettlementMap = async (tripFilter = {}, user = null) => {
+  const scopeFilter = user ? buildTripScopeFilter(user) : {};
   const [trips, allocations, payments] = await Promise.all([
-    Trip.find({ status: { $ne: 'Cancelled' }, ...tripFilter })
+    Trip.find({ status: { $ne: 'Cancelled' }, ...scopeFilter, ...tripFilter })
       .populate('transportPerson', 'personId personName companyName mobile')
       .populate('vehicle', 'vehicleId vehicleNumber vehicleType')
+      .populate('createdBy', 'userId name role')
+      .populate('assignedAccountsUser', 'userId name role')
       .lean(),
     AdvanceAllocation.find({ isReversed: false }).lean(),
     Payment.find({ status: 'Completed' }).lean(),
@@ -80,10 +85,20 @@ export const computeTripSettlementMap = async (tripFilter = {}) => {
   });
 };
 
-export const getDashboardSummary = async ({ startDate, endDate } = {}) => {
+export const getDashboardSummary = async ({ startDate, endDate, user } = {}) => {
   const tripDateMatch = buildDateMatch('tripDate', startDate, endDate);
   const advanceDateMatch = buildDateMatch('date', startDate, endDate);
   const paymentDateMatch = buildDateMatch('paymentDate', startDate, endDate);
+
+  const scopeFilter = user ? buildTripScopeFilter(user) : {};
+  const visibleTripIds = user ? await getVisibleTripIds(user) : null;
+
+  const advanceScope =
+    visibleTripIds === null
+      ? {}
+      : { $or: [{ advanceType: 'General' }, { trip: { $in: visibleTripIds } }] };
+  const paymentScope = visibleTripIds === null ? {} : { trip: { $in: visibleTripIds } };
+  const invoiceScope = visibleTripIds === null ? {} : { trip: { $in: visibleTripIds } };
 
   const monthStart = dayjs().tz(IST).startOf('month').toDate();
   const monthEnd = dayjs().tz(IST).endOf('month').toDate();
@@ -99,22 +114,35 @@ export const getDashboardSummary = async ({ startDate, endDate } = {}) => {
     advances,
     payments,
     monthlyTrips,
+    pendingApprovalCount,
+    inTransitCount,
+    draftCount,
+    invoices,
   ] = await Promise.all([
     TransportPerson.countDocuments(),
     TransportPerson.countDocuments({ status: 'Active' }),
     Vehicle.countDocuments(),
     Vehicle.countDocuments({ status: 'Active' }),
-    computeTripSettlementMap(tripDateMatch),
-    Trip.countDocuments(tripDateMatch),
-    Trip.countDocuments({ ...tripDateMatch, status: 'Cancelled' }),
-    Advance.find({ status: 'Active', ...advanceDateMatch }).lean(),
-    Payment.find({ status: 'Completed', ...paymentDateMatch }).lean(),
+    computeTripSettlementMap(tripDateMatch, user),
+    Trip.countDocuments({ ...scopeFilter, ...tripDateMatch }),
+    Trip.countDocuments({ ...scopeFilter, ...tripDateMatch, status: 'Cancelled' }),
+    Advance.find({ status: 'Active', ...advanceScope, ...advanceDateMatch }).lean(),
+    Payment.find({ status: 'Completed', ...paymentScope, ...paymentDateMatch }).lean(),
     Trip.find({
+      ...scopeFilter,
       status: { $ne: 'Cancelled' },
       tripDate: { $gte: monthStart, $lte: monthEnd },
     })
       .select('finalApprovedFare')
       .lean(),
+    Trip.countDocuments({
+      ...scopeFilter,
+      status: { $ne: 'Cancelled' },
+      'fareApproval.status': 'Pending',
+    }),
+    Trip.countDocuments({ ...scopeFilter, status: 'In Transit' }),
+    Trip.countDocuments({ ...scopeFilter, status: 'Draft' }),
+    TripInvoice.find(invoiceScope).select('paymentStatus').lean(),
   ]);
 
   let activeTrips = 0;
@@ -156,7 +184,15 @@ export const getDashboardSummary = async ({ startDate, endDate } = {}) => {
     0
   );
 
+  const invoiceCounts = {
+    total: invoices.length,
+    unpaid: invoices.filter((i) => i.paymentStatus === 'Unpaid').length,
+    partiallyPaid: invoices.filter((i) => i.paymentStatus === 'Partially Paid').length,
+    paid: invoices.filter((i) => i.paymentStatus === 'Paid').length,
+  };
+
   return {
+    role: user?.role || 'Admin',
     totalTransportPersons: totalPersons,
     activeTransportPersons: activePersons,
     totalVehicles,
@@ -165,6 +201,9 @@ export const getDashboardSummary = async ({ startDate, endDate } = {}) => {
     cancelledTrips: cancelledTripsCount,
     activeTrips,
     completedTrips,
+    inTransitTrips: inTransitCount,
+    draftTrips: draftCount,
+    pendingFareApprovals: pendingApprovalCount,
     totalAgreedFare,
     totalAdvances,
     unallocatedGeneralAdvances,
@@ -173,18 +212,26 @@ export const getDashboardSummary = async ({ startDate, endDate } = {}) => {
     pendingSettlementTrips,
     monthlyTransportationExpenses,
     currentMonthLabel: dayjs().tz(IST).format('MMM YYYY'),
+    invoiceCounts,
   };
 };
 
-export const getDashboardCharts = async ({ startDate, endDate } = {}) => {
+export const getDashboardCharts = async ({ startDate, endDate, user } = {}) => {
   const tripDateMatch = buildDateMatch('tripDate', startDate, endDate);
   const advanceDateMatch = buildDateMatch('date', startDate, endDate);
   const paymentDateMatch = buildDateMatch('paymentDate', startDate, endDate);
 
+  const visibleTripIds = user ? await getVisibleTripIds(user) : null;
+  const advanceScope =
+    visibleTripIds === null
+      ? {}
+      : { $or: [{ advanceType: 'General' }, { trip: { $in: visibleTripIds } }] };
+  const paymentScope = visibleTripIds === null ? {} : { trip: { $in: visibleTripIds } };
+
   const [tripSettlements, advances, payments] = await Promise.all([
-    computeTripSettlementMap(tripDateMatch),
-    Advance.find({ status: 'Active', ...advanceDateMatch }).lean(),
-    Payment.find({ status: 'Completed', ...paymentDateMatch }).lean(),
+    computeTripSettlementMap(tripDateMatch, user),
+    Advance.find({ status: 'Active', ...advanceScope, ...advanceDateMatch }).lean(),
+    Payment.find({ status: 'Completed', ...paymentScope, ...paymentDateMatch }).lean(),
   ]);
 
   // Build ordered month buckets (up to last 6 months or across filtered range)
@@ -304,26 +351,36 @@ export const getDashboardCharts = async ({ startDate, endDate } = {}) => {
   };
 };
 
-export const getRecentActivity = async ({ startDate, endDate } = {}) => {
+export const getRecentActivity = async ({ startDate, endDate, user } = {}) => {
   const tripDateMatch = buildDateMatch('tripDate', startDate, endDate);
   const advanceDateMatch = buildDateMatch('date', startDate, endDate);
   const paymentDateMatch = buildDateMatch('paymentDate', startDate, endDate);
 
+  const scopeFilter = user ? buildTripScopeFilter(user) : {};
+  const visibleTripIds = user ? await getVisibleTripIds(user) : null;
+  const advanceScope =
+    visibleTripIds === null
+      ? {}
+      : { $or: [{ advanceType: 'General' }, { trip: { $in: visibleTripIds } }] };
+  const paymentScope = visibleTripIds === null ? {} : { trip: { $in: visibleTripIds } };
+
   const [recentTripsRaw, recentPaymentsRaw, latestAdvancesRaw, recentPersons, settlementTrips] =
     await Promise.all([
-      Trip.find(tripDateMatch)
+      Trip.find({ ...scopeFilter, ...tripDateMatch })
         .populate('transportPerson', 'personId personName companyName')
         .populate('vehicle', 'vehicleNumber vehicleType')
+        .populate('createdBy', 'userId name role')
+        .populate('assignedAccountsUser', 'userId name role')
         .sort({ tripDate: -1, createdAt: -1 })
         .limit(6)
         .lean(),
-      Payment.find({ status: 'Completed', ...paymentDateMatch })
+      Payment.find({ status: 'Completed', ...paymentScope, ...paymentDateMatch })
         .populate('transportPerson', 'personId personName')
         .populate('trip', 'tripId loadingLocation unloadingLocation')
         .sort({ paymentDate: -1, createdAt: -1 })
         .limit(6)
         .lean(),
-      Advance.find({ status: 'Active', ...advanceDateMatch })
+      Advance.find({ status: 'Active', ...advanceScope, ...advanceDateMatch })
         .populate('transportPerson', 'personId personName')
         .populate('trip', 'tripId')
         .sort({ date: -1, createdAt: -1 })
@@ -334,7 +391,7 @@ export const getRecentActivity = async ({ startDate, endDate } = {}) => {
         .limit(6)
         .select('personId personName companyName mobile city state status createdAt isDemo')
         .lean(),
-      computeTripSettlementMap(tripDateMatch),
+      computeTripSettlementMap(tripDateMatch, user),
     ]);
 
   const recentTrips = recentTripsRaw.map((t) => ({
@@ -403,11 +460,18 @@ export const getRecentActivity = async ({ startDate, endDate } = {}) => {
   };
 };
 
-export const globalSearch = async (queryText) => {
+export const globalSearch = async (queryText, user = null) => {
   const q = (queryText || '').trim();
   if (!q) return { persons: [], vehicles: [], trips: [], advances: [], payments: [] };
 
   const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+  const scopeFilter = user ? buildTripScopeFilter(user) : {};
+  const visibleTripIds = user ? await getVisibleTripIds(user) : null;
+  const advanceScope =
+    visibleTripIds === null
+      ? {}
+      : { $or: [{ advanceType: 'General' }, { trip: { $in: visibleTripIds } }] };
+  const paymentScope = visibleTripIds === null ? {} : { trip: { $in: visibleTripIds } };
 
   const [persons, vehicles, trips, advances, payments] = await Promise.all([
     TransportPerson.find({
@@ -423,6 +487,7 @@ export const globalSearch = async (queryText) => {
       .select('vehicleId vehicleNumber vehicleType status')
       .lean(),
     Trip.find({
+      ...scopeFilter,
       $or: [
         { tripId: regex },
         { loadingLocation: regex },
@@ -435,12 +500,14 @@ export const globalSearch = async (queryText) => {
       .select('tripId loadingLocation unloadingLocation status tripDate')
       .lean(),
     Advance.find({
+      ...advanceScope,
       $or: [{ advanceId: regex }, { transactionReference: regex }],
     })
       .limit(5)
       .select('advanceId advanceType date amount')
       .lean(),
     Payment.find({
+      ...paymentScope,
       $or: [{ paymentId: regex }, { transactionReference: regex }],
     })
       .limit(5)

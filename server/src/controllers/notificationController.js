@@ -1,29 +1,40 @@
 import Notification from '../models/Notification.js';
 import { AppError, asyncHandler, sendSuccess } from '../utils/apiResponse.js';
+import { computeLiveAlerts } from '../services/notificationService.js';
 
 export const listNotifications = asyncHandler(async (req, res) => {
   const role = req.user.role;
   const userId = req.user._id;
 
-  const notifications = await Notification.find({
-    isResolved: false,
-    targetRoles: role,
-  })
-    .sort({ createdAt: -1 })
-    .limit(20)
-    .lean();
+  const [storedNotifications, liveAlerts] = await Promise.all([
+    Notification.find({
+      isResolved: false,
+      targetRoles: role,
+    })
+      .sort({ createdAt: -1 })
+      .limit(15)
+      .lean(),
+    computeLiveAlerts(role, req.user),
+  ]);
 
-  const formatted = notifications.map((n) => ({
+  const formattedStored = storedNotifications.map((n) => ({
     ...n,
     isRead: (n.readBy || []).some((id) => String(id) === String(userId)),
+    isLive: false,
   }));
 
-  const unreadCount = formatted.filter((n) => !n.isRead).length;
+  const liveFormatted = liveAlerts.map((a) => ({
+    ...a,
+    isRead: false,
+  }));
+
+  const combined = [...liveFormatted, ...formattedStored].slice(0, 25);
+  const unreadCount = combined.filter((n) => !n.isRead).length;
 
   return sendSuccess(res, {
     message: 'Notifications fetched',
     data: {
-      items: formatted,
+      items: combined,
       unreadCount,
     },
   });
@@ -31,6 +42,9 @@ export const listNotifications = asyncHandler(async (req, res) => {
 
 export const markNotificationRead = asyncHandler(async (req, res) => {
   const { id } = req.params;
+  if (id.startsWith('live-')) {
+    return sendSuccess(res, { message: 'Live alert acknowledged' });
+  }
   const notification = await Notification.findByIdAndUpdate(
     id,
     { $addToSet: { readBy: req.user._id } },

@@ -8,6 +8,8 @@ import {
   Chip,
   Divider,
   FormControlLabel,
+  MenuItem,
+  Skeleton,
   Stack,
   Switch,
   Table,
@@ -26,7 +28,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { authApi, extractErrorMessage, settingsApi } from '../../services/api';
+import { authApi, extractErrorMessage, settingsApi, userApi } from '../../services/api';
 import { formatDateTimeIST } from '../../utils/formatters';
 
 const profileSchema = z.object({
@@ -56,8 +58,13 @@ export const SettingsPage = () => {
   const isAdmin = hasRole('Admin');
 
   const [companySettings, setCompanySettings] = useState(null);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [settingsError, setSettingsError] = useState('');
   const [auditLogs, setAuditLogs] = useState([]);
+  const [auditModule, setAuditModule] = useState('');
+  const [auditSearch, setAuditSearch] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
+  const [accountsUsers, setAccountsUsers] = useState([]);
 
   const profileForm = useForm({
     resolver: zodResolver(profileSchema),
@@ -73,19 +80,45 @@ export const SettingsPage = () => {
   });
 
   useEffect(() => {
-    const loadSettings = async () => {
-      try {
-        const res = await settingsApi.get();
-        setCompanySettings(res.data);
-        if (isAdmin) {
-          const logsRes = await settingsApi.getAuditLogs(12);
-          setAuditLogs(logsRes.data || []);
-        }
-      } catch {
-        // non-blocking
-      }
-    };
+    if (user) {
+      profileForm.reset({
+        name: user.name || '',
+        mobile: user.mobile || '',
+      });
+    }
+  }, [user, profileForm]);
+
+  const loadSettings = async () => {
+    setSettingsLoading(true);
+    setSettingsError('');
+    try {
+      const res = await settingsApi.get();
+      setCompanySettings(res.data);
+    } catch (err) {
+      setSettingsError(extractErrorMessage(err, 'Unable to load company settings'));
+    } finally {
+      setSettingsLoading(false);
+    }
+  };
+
+  useEffect(() => {
     loadSettings();
+  }, []);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    settingsApi
+      .getAuditLogs({ module: auditModule, search: auditSearch, limit: 30 })
+      .then((res) => setAuditLogs(res.data || []))
+      .catch(() => {});
+  }, [isAdmin, auditModule, auditSearch]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    userApi
+      .list({ role: 'Accounts', status: 'true', limit: 50 })
+      .then((res) => setAccountsUsers(res.data || []))
+      .catch(() => {});
   }, [isAdmin]);
 
   const handleProfileSave = async (values) => {
@@ -127,6 +160,9 @@ export const SettingsPage = () => {
         supportPhone: companySettings.supportPhone,
         expiryAlertDays: Number(companySettings.expiryAlertDays) || 30,
         requireFareApprovalForPayment: Boolean(companySettings.requireFareApprovalForPayment),
+        accountsAssignmentMode: companySettings.accountsAssignmentMode || 'default_user',
+        defaultAccountsUser:
+          companySettings.defaultAccountsUser?._id || companySettings.defaultAccountsUser || null,
       });
       setCompanySettings(res.data);
       showToast('Company ERP settings saved to MongoDB', 'success');
@@ -169,16 +205,16 @@ export const SettingsPage = () => {
                   fullWidth
                   size="small"
                   {...profileForm.register('name')}
-                  error={Boolean(profileForm.errors.name)}
-                  helperText={profileForm.errors.name?.message}
+                  error={Boolean(profileForm.formState.errors.name)}
+                  helperText={profileForm.formState.errors.name?.message}
                 />
                 <TextField
                   label="Mobile Number"
                   fullWidth
                   size="small"
                   {...profileForm.register('mobile')}
-                  error={Boolean(profileForm.errors.mobile)}
-                  helperText={profileForm.errors.mobile?.message}
+                  error={Boolean(profileForm.formState.errors.mobile)}
+                  helperText={profileForm.formState.errors.mobile?.message}
                 />
                 <Box>
                   <Button
@@ -212,8 +248,8 @@ export const SettingsPage = () => {
                   fullWidth
                   size="small"
                   {...passwordForm.register('currentPassword')}
-                  error={Boolean(passwordForm.errors.currentPassword)}
-                  helperText={passwordForm.errors.currentPassword?.message}
+                  error={Boolean(passwordForm.formState.errors.currentPassword)}
+                  helperText={passwordForm.formState.errors.currentPassword?.message}
                 />
                 <TextField
                   label="New Password"
@@ -221,8 +257,8 @@ export const SettingsPage = () => {
                   fullWidth
                   size="small"
                   {...passwordForm.register('newPassword')}
-                  error={Boolean(passwordForm.errors.newPassword)}
-                  helperText={passwordForm.errors.newPassword?.message}
+                  error={Boolean(passwordForm.formState.errors.newPassword)}
+                  helperText={passwordForm.formState.errors.newPassword?.message}
                 />
                 <TextField
                   label="Confirm New Password"
@@ -230,8 +266,8 @@ export const SettingsPage = () => {
                   fullWidth
                   size="small"
                   {...passwordForm.register('confirmPassword')}
-                  error={Boolean(passwordForm.errors.confirmPassword)}
-                  helperText={passwordForm.errors.confirmPassword?.message}
+                  error={Boolean(passwordForm.formState.errors.confirmPassword)}
+                  helperText={passwordForm.formState.errors.confirmPassword?.message}
                 />
                 <Box>
                   <Button
@@ -251,7 +287,21 @@ export const SettingsPage = () => {
       </Box>
 
       {/* Company ERP Settings */}
-      {companySettings && (
+      {settingsLoading ? (
+        <Skeleton variant="rounded" height={240} sx={{ mb: 3 }} />
+      ) : settingsError ? (
+        <Alert
+          severity="error"
+          sx={{ mb: 3 }}
+          action={
+            <Button color="inherit" size="small" onClick={loadSettings}>
+              Retry
+            </Button>
+          }
+        >
+          {settingsError}
+        </Alert>
+      ) : companySettings ? (
         <Card sx={{ mb: 3 }}>
           <CardContent sx={{ p: 3 }}>
             <Typography variant="subtitle1" fontWeight={700} gutterBottom>
@@ -307,6 +357,13 @@ export const SettingsPage = () => {
                   onChange={(e) => setCompanySettings({ ...companySettings, supportEmail: e.target.value })}
                 />
                 <TextField
+                  label="Support Phone"
+                  size="small"
+                  disabled={!isAdmin}
+                  value={companySettings.supportPhone || ''}
+                  onChange={(e) => setCompanySettings({ ...companySettings, supportPhone: e.target.value })}
+                />
+                <TextField
                   label="Vehicle Document Expiry Alert Window (Days)"
                   type="number"
                   size="small"
@@ -314,6 +371,42 @@ export const SettingsPage = () => {
                   value={companySettings.expiryAlertDays || 30}
                   onChange={(e) => setCompanySettings({ ...companySettings, expiryAlertDays: e.target.value })}
                 />
+                <TextField
+                  select
+                  label="Trip Accounts Assignment Mode"
+                  size="small"
+                  disabled={!isAdmin}
+                  value={companySettings.accountsAssignmentMode || 'default_user'}
+                  onChange={(e) =>
+                    setCompanySettings({ ...companySettings, accountsAssignmentMode: e.target.value })
+                  }
+                >
+                  <MenuItem value="default_user">Default Accounts User (Admin Configured)</MenuItem>
+                  <MenuItem value="least_loaded">Least-Loaded Active Accounts User</MenuItem>
+                  <MenuItem value="manual">Manual Selection by Operations / Admin</MenuItem>
+                </TextField>
+                <TextField
+                  select
+                  label="Default Accounts Assignee"
+                  size="small"
+                  disabled={!isAdmin || companySettings.accountsAssignmentMode === 'least_loaded'}
+                  value={
+                    companySettings.defaultAccountsUser?._id || companySettings.defaultAccountsUser || ''
+                  }
+                  onChange={(e) =>
+                    setCompanySettings({
+                      ...companySettings,
+                      defaultAccountsUser: e.target.value || null,
+                    })
+                  }
+                >
+                  <MenuItem value="">First Active Accounts Staff</MenuItem>
+                  {accountsUsers.map((u) => (
+                    <MenuItem key={u._id} value={u._id}>
+                      {u.userId} — {u.name} ({u.email})
+                    </MenuItem>
+                  ))}
+                </TextField>
               </Box>
               <TextField
                 label="Registered Office Address"
@@ -351,15 +444,41 @@ export const SettingsPage = () => {
             </form>
           </CardContent>
         </Card>
-      )}
+      ) : null}
 
       {/* Recent Audit Logs (Admin) */}
-      {isAdmin && auditLogs.length > 0 && (
+      {isAdmin && (
         <Card>
           <CardContent sx={{ p: 2.5 }}>
-            <Typography variant="subtitle1" fontWeight={700} gutterBottom>
-              Recent System Audit Trail
-            </Typography>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+              <Typography variant="subtitle1" fontWeight={700}>
+                System Audit Trail
+              </Typography>
+              <Stack direction="row" spacing={1.5}>
+                <TextField
+                  size="small"
+                  placeholder="Search record ID, user, action..."
+                  value={auditSearch}
+                  onChange={(e) => setAuditSearch(e.target.value)}
+                  sx={{ width: 220 }}
+                />
+                <TextField
+                  select
+                  size="small"
+                  label="Module"
+                  value={auditModule}
+                  onChange={(e) => setAuditModule(e.target.value)}
+                  sx={{ minWidth: 165 }}
+                >
+                  <MenuItem value="">All Modules</MenuItem>
+                  {['Auth', 'UserManagement', 'TransportPersons', 'Vehicles', 'Trips', 'Advances', 'Payments', 'Settings', 'System'].map((m) => (
+                    <MenuItem key={m} value={m}>
+                      {m}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Stack>
+            </Box>
             <Divider sx={{ mb: 1.5 }} />
             <TableContainer>
               <Table size="small">
@@ -374,20 +493,28 @@ export const SettingsPage = () => {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {auditLogs.map((log) => (
-                    <TableRow key={log._id} hover>
-                      <TableCell>{formatDateTimeIST(log.createdAt)}</TableCell>
-                      <TableCell>
-                        {log.userName} ({log.userRole})
+                  {auditLogs.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} align="center" sx={{ py: 3, color: 'text.secondary' }}>
+                        No audit logs matched your filter.
                       </TableCell>
-                      <TableCell>{log.module}</TableCell>
-                      <TableCell>
-                        <Chip label={log.action} size="small" variant="outlined" />
-                      </TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>{log.recordId}</TableCell>
-                      <TableCell>{log.remarks || '—'}</TableCell>
                     </TableRow>
-                  ))}
+                  ) : (
+                    auditLogs.map((log) => (
+                      <TableRow key={log._id} hover>
+                        <TableCell>{formatDateTimeIST(log.createdAt)}</TableCell>
+                        <TableCell>
+                          {log.userName} ({log.userRole})
+                        </TableCell>
+                        <TableCell>{log.module}</TableCell>
+                        <TableCell>
+                          <Chip label={log.action} size="small" variant="outlined" />
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 600 }}>{log.recordId}</TableCell>
+                        <TableCell>{log.remarks || '—'}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </TableContainer>

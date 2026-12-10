@@ -11,6 +11,16 @@ import userRoutes from './routes/userRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
+import transportPersonRoutes from './routes/transportPersonRoutes.js';
+import vehicleRoutes from './routes/vehicleRoutes.js';
+import tripRoutes from './routes/tripRoutes.js';
+import mapsRoutes from './routes/mapsRoutes.js';
+import advanceRoutes from './routes/advanceRoutes.js';
+import paymentRoutes from './routes/paymentRoutes.js';
+import settlementRoutes from './routes/settlementRoutes.js';
+import ledgerRoutes from './routes/ledgerRoutes.js';
+import reportRoutes from './routes/reportRoutes.js';
+import invoiceRoutes from './routes/invoiceRoutes.js';
 
 const app = express();
 
@@ -71,12 +81,22 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-// Phase 1 API Routes
+// Phase 1, 2 & 3 API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/transport-persons', transportPersonRoutes);
+app.use('/api/vehicles', vehicleRoutes);
+app.use('/api/trips', tripRoutes);
+app.use('/api/maps', mapsRoutes);
+app.use('/api/advances', advanceRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/settlements', settlementRoutes);
+app.use('/api/ledger', ledgerRoutes);
+app.use('/api/reports', reportRoutes);
+app.use('/api/invoices', invoiceRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

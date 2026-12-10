@@ -39,6 +39,12 @@ a {
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 24px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--tv-surface);
+  border: 1px solid var(--tv-border);
+  border-left: 4px solid #2563eb;
+  box-shadow: var(--tv-shadow-sm);
 }
 
 .tv-card {

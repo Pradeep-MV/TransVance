@@ -57,6 +57,15 @@ const tripSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    dropPoints: [
+      {
+        address: { type: String, trim: true, default: '' },
+        coords: {
+          lat: { type: Number, default: null },
+          lng: { type: Number, default: null },
+        },
+      },
+    ],
     routeInfo: {
       originAddress: { type: String, trim: true, default: '' },
       destinationAddress: { type: String, trim: true, default: '' },
@@ -68,9 +77,20 @@ const tripSchema = new mongoose.Schema(
         lat: { type: Number, default: null },
         lng: { type: Number, default: null },
       },
+      waypoints: [
+        {
+          address: { type: String, trim: true, default: '' },
+          coords: {
+            lat: { type: Number, default: null },
+            lng: { type: Number, default: null },
+          },
+        },
+      ],
       estimatedDistanceKm: { type: Number, default: null },
       estimatedDurationText: { type: String, default: '' },
       estimatedDurationMinutes: { type: Number, default: null },
+      encodedPolyline: { type: String, default: '' },
+      source: { type: String, default: '' },
       calculatedAt: { type: Date, default: null },
     },
     loadingDate: {
@@ -146,6 +166,16 @@ const tripSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    supportingDocuments: [
+      {
+        documentName: { type: String, required: true, trim: true },
+        fileName: { type: String, required: true },
+        mimeType: { type: String, required: true },
+        size: { type: Number, required: true },
+        uploadedAt: { type: Date, default: Date.now },
+        uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      },
+    ],
     isDemo: {
       type: Boolean,
       default: false,
@@ -153,7 +183,14 @@ const tripSchema = new mongoose.Schema(
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
+      required: true,
+      index: true,
+    },
+    assignedAccountsUser: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
       default: null,
+      index: true,
     },
   },
   {
@@ -164,5 +201,7 @@ const tripSchema = new mongoose.Schema(
 tripSchema.index({ transportPerson: 1, tripDate: -1 });
 tripSchema.index({ status: 1, tripDate: -1 });
 tripSchema.index({ 'fareApproval.status': 1 });
+tripSchema.index({ createdBy: 1, tripDate: -1 });
+tripSchema.index({ assignedAccountsUser: 1, tripDate: -1 });
 
 export default mongoose.model('Trip', tripSchema);

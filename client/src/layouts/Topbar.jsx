@@ -29,18 +29,35 @@ import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import DoneAllRoundedIcon from '@mui/icons-material/DoneAllRounded';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
 import { dashboardApi, notificationApi } from '../services/api';
 import { formatDateTimeIST, formatINR } from '../utils/formatters';
 
+const ROUTE_LABELS = {
+  '/dashboard': 'Command Center',
+  '/transport-persons': 'Transport Persons',
+  '/vehicles': 'Vehicle Master',
+  '/trips': 'Trip Management',
+  '/invoices': 'Trip Invoices',
+  '/advances': 'Advance Payments',
+  '/payments': 'Final Payments',
+  '/settlements': 'Fare Settlement',
+  '/ledger': 'Person Ledger',
+  '/reports': 'Analytics & Reports',
+  '/users': 'User Management',
+  '/settings': 'ERP Settings',
+};
+
 export const Topbar = ({ onOpenMobileSidebar }) => {
   const { user, logout } = useAuth();
   const { mode, toggleTheme } = useAppTheme();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const currentModule = ROUTE_LABELS[location.pathname] || 'Workspace';
 
   // Global search state
   const [searchText, setSearchText] = useState('');
@@ -135,12 +152,13 @@ export const Topbar = ({ onOpenMobileSidebar }) => {
         justifyContent: 'center',
         borderBottom: '1px solid',
         borderColor: 'divider',
-        bgcolor: 'background.paper',
+        bgcolor: mode === 'light' ? 'rgba(255, 255, 255, 0.86)' : 'rgba(15, 26, 46, 0.86)',
+        backdropFilter: 'blur(12px)',
       }}
     >
       <Toolbar sx={{ gap: 1.5, justifyContent: 'space-between' }}>
-        {/* Left: mobile menu + global search */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, maxWidth: 520 }}>
+        {/* Left: mobile menu + breadcrumb + spotlight global search */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, maxWidth: 640 }}>
           <IconButton
             onClick={onOpenMobileSidebar}
             sx={{ display: { xs: 'inline-flex', md: 'none' } }}
@@ -158,6 +176,20 @@ export const Topbar = ({ onOpenMobileSidebar }) => {
               TransVance
             </Typography>
           </Box>
+
+          <Chip
+            label={currentModule}
+            size="small"
+            sx={{
+              display: { xs: 'none', lg: 'inline-flex' },
+              bgcolor: mode === 'light' ? '#EFF6FF' : 'rgba(56, 189, 248, 0.14)',
+              color: mode === 'light' ? '#0A192F' : '#7DD3FC',
+              border: '1px solid',
+              borderColor: mode === 'light' ? '#BFDBFE' : 'rgba(56, 189, 248, 0.3)',
+              fontWeight: 700,
+              px: 0.5,
+            }}
+          />
 
           <ClickAwayListener onClickAway={() => setSearchOpen(false)}>
             <Box ref={searchAnchorRef} sx={{ position: 'relative', flex: 1, display: { xs: 'none', sm: 'block' } }}>
