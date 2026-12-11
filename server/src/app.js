@@ -24,6 +24,9 @@ import invoiceRoutes from './routes/invoiceRoutes.js';
 
 const app = express();
 
+// Trust first reverse proxy hop (Render / Nginx) for accurate rate limiting & client IP
+app.set('trust proxy', 1);
+
 // Security headers
 app.use(helmet());
 
